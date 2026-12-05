@@ -852,8 +852,21 @@ const voice = new Audio(); voice.preload = 'auto'; voice.setAttribute('playsinli
 let ctx = null, voiceGain = null, bgGain = null, fxGain = null, bgTimer = null;
 const bgEl = MUSIC.src ? Object.assign(new Audio(MUSIC.src), { loop:!(MUSIC.playlist && MUSIC.playlist.length > 1), preload:'auto' }) : null;   // preloads before the first tap
 if (bgEl && MUSIC.playlist && MUSIC.playlist.length > 1) {   // next song when one ends; the same element keeps its audio routing
-  let bgI = 0;
-  bgEl.addEventListener('ended', () => { bgI = (bgI + 1) % MUSIC.playlist.length; bgEl.src = MUSIC.playlist[bgI]; bgEl.load(); bgEl.play().catch(() => {}); });
+  // Remember the song and position, so a new card tap (which reloads the page) carries on instead of starting over.
+  const MKEY = '21tapes.music', N = MUSIC.playlist.length;
+  let bgI = 0, resumeAt = 0, lastSave = 0;
+  try { const m = JSON.parse(localStorage.getItem(MKEY) || 'null');
+        if (m && m.i >= 0 && m.i < N) { bgI = m.i; resumeAt = +m.t || 0; } } catch (e) {}
+  if (bgI) { bgEl.src = MUSIC.playlist[bgI]; bgEl.load(); }
+  const saveMusic = force => { const now = Date.now(); if (!force && now - lastSave < 1500) return; lastSave = now;
+    try { localStorage.setItem(MKEY, JSON.stringify({ i:bgI, t:Math.round(bgEl.currentTime * 10) / 10 })); } catch (e) {} };
+  const applyResume = () => { if (resumeAt > 0 && bgEl.duration && resumeAt < bgEl.duration - 3) { try { bgEl.currentTime = resumeAt; } catch (e) {} } resumeAt = 0; };
+  bgEl.addEventListener('loadedmetadata', applyResume);
+  bgEl.addEventListener('play', applyResume);                 // iOS may ignore a seek made before playback starts
+  bgEl.addEventListener('timeupdate', () => saveMusic(false));
+  addEventListener('pagehide', () => saveMusic(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveMusic(true); });
+  bgEl.addEventListener('ended', () => { bgI = (bgI + 1) % N; resumeAt = 0; bgEl.src = MUSIC.playlist[bgI]; bgEl.load(); saveMusic(true); bgEl.play().catch(() => {}); });
 }
 function ensureCtx() {
   if (!ctx) {
