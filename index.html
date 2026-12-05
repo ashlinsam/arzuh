@@ -852,18 +852,14 @@ const voice = new Audio(); voice.preload = 'auto'; voice.setAttribute('playsinli
 let ctx = null, voiceGain = null, bgGain = null, fxGain = null, bgTimer = null;
 const bgEl = MUSIC.src ? Object.assign(new Audio(MUSIC.src), { loop:!(MUSIC.playlist && MUSIC.playlist.length > 1), preload:'auto' }) : null;   // preloads before the first tap
 if (bgEl && MUSIC.playlist && MUSIC.playlist.length > 1) {
-  // Each card tap opens a fresh page. Tape 01's card starts the playlist from the top (Olivia Dean, 0:00);
-  // every other visit drops in at a random song and point and fades up, like a radio coming back on.
+  // Each card tap opens a fresh page, and the music drops in at a random point and fades up, like a radio
+  // coming back on. Tape 01's card always plays the JVKE song; every other card picks a random song.
   const N = MUSIC.playlist.length, DUR = MUSIC.durations || [], me = Math.random().toString(36).slice(2);
   const tok = (location.hash.match(/^#u-([A-Za-z0-9]{6,64})$/) || [])[1];
   const first = TAPES.find(t => t.id === '01');
-  const fromTop = !!(tok && first && tok === first.token);
-  let bgI = 0, target = null;
-  if (!fromTop) {
-    bgI = Math.floor(Math.random() * N);
-    const d = DUR[bgI] || 200;
-    target = d * (.08 + Math.random() * .6);                     // somewhere in the first two-thirds, never the last moments
-  }
+  const jvke = MUSIC.playlist.findIndex(p => /jvke/i.test(p));
+  let bgI = (tok && first && tok === first.token && jvke >= 0) ? jvke : Math.floor(Math.random() * N);
+  let target = (DUR[bgI] || 200) * (.08 + Math.random() * .6);   // somewhere in the first two-thirds, never the last moments
   if (bgI) { bgEl.src = MUSIC.playlist[bgI]; bgEl.load(); }
   // iPhone Safari ignores a seek made before playback has really started, so keep trying until it sticks
   const trySeek = () => {
